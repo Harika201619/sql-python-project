@@ -432,3 +432,46 @@ JOIN clusters c ON ds.cluster_id = c.cluster_id
 WHERE NOT (c.cluster_name = 'Koramangala-HSR' AND o.day_part = 'Afternoon')
 GROUP BY cohort
 ORDER BY cohort ASC;
+
+
+-- A3: Table row counts and order totals
+SELECT COUNT(*) AS clusters_cnt FROM clusters;
+SELECT COUNT(*) AS dark_stores_cnt FROM dark_stores;
+SELECT COUNT(*) AS categories_cnt FROM categories;
+SELECT COUNT(*) AS orders_cnt FROM orders;
+
+SELECT SUM(delivery_minutes) AS sum_delivery_minutes,
+       SUM(order_value_inr) AS sum_order_value_inr
+FROM orders;
+
+-- A4a
+SELECT COUNT(*) AS orphan_orders
+FROM orders o
+LEFT JOIN dark_stores ds ON o.store_id = ds.store_id
+WHERE ds.store_id IS NULL;
+
+-- A4b
+SELECT ds.store_id,
+       ds.store_name,
+       COUNT(o.order_id) AS order_count
+FROM dark_stores ds
+LEFT JOIN orders o ON ds.store_id = o.store_id
+GROUP BY ds.store_id, ds.store_name
+ORDER BY order_count ASC, ds.store_id ASC;
+
+-- A4c
+SELECT ds.store_id,
+       ds.store_name,
+       COUNT(*) AS row_count
+FROM dark_stores ds
+LEFT JOIN orders o ON ds.store_id = o.store_id
+GROUP BY ds.store_id, ds.store_name
+ORDER BY row_count ASC, ds.store_id ASC;
+
+-- A5
+START TRANSACTION;
+SELECT COUNT(*) AS store16_week8_orders FROM orders WHERE store_id = 16 AND order_week = 8;
+DELETE FROM orders WHERE store_id = 16 AND order_week = 8;
+SELECT COUNT(*) AS orders_after_delete FROM orders;
+ROLLBACK;
+SELECT COUNT(*) AS orders_after_rollback FROM orders;

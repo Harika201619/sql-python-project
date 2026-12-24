@@ -642,3 +642,88 @@ While fixing these three hotspots recovers up to `40.5%` of late orders, excludi
 #### Priority 2 — Morning Rider Pre-Positioning & Micro-Zone Dispatch in Whitefield-Marathahalli
 * **Target Bottleneck**: `(Whitefield-Marathahalli, Morning)` — Rank 2 bottleneck (`151` orders, `23.8%` compliance, `115` late orders, `10.0%` of all network late orders).
 
+## Part A — Database Foundation in MySQL
+
+### Row Counts & Order Totals (`-- A3`)
+
+| Check | Expected | Actual |
+|---|---|---|
+| `SELECT COUNT(*) FROM clusters` | 8 | 8 |
+| `SELECT COUNT(*) FROM dark_stores` | 17 | 17 |
+| `SELECT COUNT(*) FROM categories` | 6 | 6 |
+| `SELECT COUNT(*) FROM orders` | 4947 | 4947 |
+| `SUM(delivery_minutes)` | 45822 | 45822 |
+| `SUM(order_value_inr)` | 1826582 | 1826582 |
+
+### Integrity Checks (`-- A4a`, `-- A4b`, `-- A4c`)
+
+* **`-- A4a` (Orphan orders count)**: `0`
+
+* **`-- A4b` (`COUNT(orders.order_id)` per dark store)**:
+  * **Store with zero orders**: `Thane East Pilot DS-17` (`store_id = 17`, `order_count = 0`).
+
+| store_id | store_name | order_count |
+|---|---|---|
+| 17 | Thane East Pilot DS-17 | 0 |
+| 16 | Bannerghatta DS-16 | 192 |
+| 8 | Mulund DS-8 | 213 |
+| 7 | Thane West DS-7 | 234 |
+| 15 | Electronic City DS-15 | 247 |
+| 6 | Nerul DS-6 | 258 |
+| 3 | Colaba DS-3 | 280 |
+| 11 | Whitefield DS-11 | 308 |
+| 14 | MG Road DS-14 | 316 |
+| 5 | Vashi DS-5 | 331 |
+| 4 | Worli DS-4 | 335 |
+| 12 | Marathahalli DS-12 | 338 |
+| 1 | Andheri West DS-1 | 339 |
+| 10 | HSR Layout DS-10 | 360 |
+| 13 | Indiranagar DS-13 | 370 |
+| 2 | Bandra West DS-2 | 413 |
+| 9 | Koramangala DS-9 | 413 |
+
+* **`-- A4c` (`COUNT(*)` per dark store & explanation)**:
+
+| store_id | store_name | row_count |
+|---|---|---|
+| 17 | Thane East Pilot DS-17 | 1 |
+| 16 | Bannerghatta DS-16 | 192 |
+| 8 | Mulund DS-8 | 213 |
+| 7 | Thane West DS-7 | 234 |
+| 15 | Electronic City DS-15 | 247 |
+| 6 | Nerul DS-6 | 258 |
+| 3 | Colaba DS-3 | 280 |
+| 11 | Whitefield DS-11 | 308 |
+| 14 | MG Road DS-14 | 316 |
+| 5 | Vashi DS-5 | 331 |
+| 4 | Worli DS-4 | 335 |
+| 12 | Marathahalli DS-12 | 338 |
+| 1 | Andheri West DS-1 | 339 |
+| 10 | HSR Layout DS-10 | 360 |
+| 13 | Indiranagar DS-13 | 370 |
+| 2 | Bandra West DS-2 | 413 |
+| 9 | Koramangala DS-9 | 413 |
+
+  `Thane East Pilot DS-17` shows `1` instead of `0` because `COUNT(*)` counts every row produced by the `LEFT JOIN`, including the single `NULL`-padded row emitted when a store has no matching order records. `COUNT(orders.order_id)` returns the true count of `0` because aggregate functions on a specific column ignore `NULL` values.
+
+### Transaction Demonstration (`-- A5`)
+
+*(Note: Filtering on the indexed foreign-key column `store_id` in the `WHERE` clause satisfies MySQL Workbench's Safe Updates check without needing `LIMIT`.)*
+
+```sql
+START TRANSACTION;
+
+SELECT COUNT(*) AS store16_week8_orders FROM orders WHERE store_id = 16 AND order_week = 8;
+-- Result: 33
+
+DELETE FROM orders WHERE store_id = 16 AND order_week = 8;
+-- Result: 33 row(s) affected
+
+SELECT COUNT(*) AS orders_after_delete FROM orders;
+-- Result: 4914 (4947 - 33)
+
+ROLLBACK;
+
+SELECT COUNT(*) AS orders_after_rollback FROM orders;
+-- Result: 4947
+
